@@ -5,7 +5,8 @@ from dash import Input, Output, ctx, dcc, html
 from componentes import cartao, detalhes_autor, dica, painel_tabela
 from dados import (ARESTAS, CINZA_OUTROS, COMUNIDADES, METRICAS, N_DESTAQUE, PALETA, SIMBOLOS,
                    grupo_comunidade, nome_comunidade)
-from tema import SEQUENCIAL, TINTA, aplicar_tema
+from estado import autores_de_obras, obras_filtradas, selecionadas
+from tema import SEQUENCIAL, TINTA, aplicar_tema, figura_vazia
 
 POSICAO = METRICAS.set_index("autor_id")[["x", "y"]]
 METRICAS_COR = {
@@ -18,15 +19,16 @@ METRICAS_COR = {
 def tamanho_no(n_obras):
     return np.clip(4 + 2.2 * np.sqrt(n_obras), 6, 26)
 
-def tracos_arestas():
+def tracos_arestas(autores=None):
     faixas = [(1, 1, 0.4, 0.25), (2, 3, 1.0, 0.4), (4, 10_000, 2.2, 0.55)]
+    arestas = ARESTAS if autores is None else ARESTAS[ARESTAS["autor_a"].isin(autores) & ARESTAS["autor_b"].isin(autores)]
     tracos = []
     for minimo, maximo, largura, opacidade in faixas:
-        parte = ARESTAS[ARESTAS["n_obras"].between(minimo, maximo)]
-        xs, ys = [], []
-        for a, b in zip(parte["autor_a"], parte["autor_b"]):
-            xs += [POSICAO.at[a, "x"], POSICAO.at[b, "x"], None]
-            ys += [POSICAO.at[a, "y"], POSICAO.at[b, "y"], None]
+        parte = arestas[arestas["n_obras"].between(minimo, maximo)]
+        a, b = POSICAO.loc[parte["autor_a"]].to_numpy(), POSICAO.loc[parte["autor_b"]].to_numpy()
+        vazio = np.full(len(parte), np.nan)
+        xs = np.column_stack([a[:, 0], b[:, 0], vazio]).ravel()
+        ys = np.column_stack([a[:, 1], b[:, 1], vazio]).ravel()
         tracos.append(go.Scattergl(x=xs, y=ys, mode="lines", hoverinfo="skip", showlegend=False,
                                    line=dict(width=largura, color=f"rgba(82,81,78,{opacidade})")))
     return tracos
@@ -43,29 +45,36 @@ def dados_hover(df):
         df["n_obras"], df["citacoes_total"], df["grau"],
     ], axis=-1)
 
-def tracos_por_comunidade():
+def destaque(parte, destacados):
+    if destacados is None:
+        return dict(opacity=0.9, line=dict(width=1, color="white"))
+    dentro = parte["autor_id"].isin(destacados)
+    return dict(opacity=np.where(dentro, 1.0, 0.12),
+                line=dict(width=np.where(dentro, 1.5, 0.5), color=np.where(dentro, TINTA, "white")))
+
+def tracos_por_comunidade(base=METRICAS, destacados=None):
     tracos = []
-    grupos = METRICAS["comunidade"].map(grupo_comunidade)
+    grupos = base["comunidade"].map(grupo_comunidade)
     for g in list(range(N_DESTAQUE)) + [None]:
-        parte = METRICAS[grupos.isna()] if g is None else METRICAS[grupos == g]
+        parte = base[grupos.isna()] if g is None else base[grupos == g]
         tracos.append(go.Scatter(
             x=parte["x"], y=parte["y"], mode="markers",
             name="Outras comunidades" if g is None else nome_comunidade(g),
             marker=dict(size=tamanho_no(parte["n_obras"]), color=CINZA_OUTROS if g is None else PALETA[g],
-                        symbol="circle" if g is None else SIMBOLOS[g],
-                        line=dict(width=1, color="white"), opacity=0.9),
+                        symbol="circle" if g is None else SIMBOLOS[g], **destaque(parte, destacados)),
             customdata=dados_hover(parte), hovertemplate=TEXTO_HOVER,
         ))
     return tracos
 
-def traco_por_metrica(metrica):
+def traco_por_metrica(metrica, base=METRICAS, destacados=None):
     return [go.Scatter(
-        x=METRICAS["x"], y=METRICAS["y"], mode="markers", showlegend=False,
-        marker=dict(size=tamanho_no(METRICAS["n_obras"]), color=METRICAS[metrica],
+        x=base["x"], y=base["y"], mode="markers", showlegend=False,
+        marker=dict(size=tamanho_no(base["n_obras"]), color=base[metrica],
                     colorscale=SEQUENCIAL, reversescale=(metrica == "constraint"),
+                    cmin=METRICAS[metrica].min(), cmax=METRICAS[metrica].max(),
                     colorbar=dict(title=dict(text=METRICAS_COR[metrica], side="right"), thickness=12),
-                    line=dict(width=1, color="white")),
-        customdata=dados_hover(METRICAS), hovertemplate=TEXTO_HOVER,
+                    **destaque(base, destacados)),
+        customdata=dados_hover(base), hovertemplate=TEXTO_HOVER,
     )]
 
 def traco_destaque(autor_id):
@@ -75,14 +84,24 @@ def traco_destaque(autor_id):
                       marker=dict(size=34, color="rgba(0,0,0,0)", line=dict(width=3, color=TINTA)),
                       hoverinfo="skip")
 
-def figura(cor_por, autor_buscado):
-    tracos = TRACOS_ARESTAS + (tracos_por_comunidade() if cor_por == "comunidade" else traco_por_metrica(cor_por))
+def figura(cor_por, autor_buscado, visiveis=None, selecionadas=None):
+    base, arestas = METRICAS, TRACOS_ARESTAS
+    if visiveis is not None:
+        autores = autores_de_obras(visiveis)
+        if len(autores) < len(METRICAS):
+            base, arestas = METRICAS[METRICAS["autor_id"].isin(autores)], tracos_arestas(autores)
+        if base.empty:
+            return figura_vazia("Nenhum autor da rede nas obras do filtro.", altura=560)
+    destacados = None if selecionadas is None else autores_de_obras(selecionadas)
+    nos = (tracos_por_comunidade(base, destacados) if cor_por == "comunidade"
+           else traco_por_metrica(cor_por, base, destacados))
+    tracos = arestas + nos
     if autor_buscado:
         tracos.append(traco_destaque(autor_buscado))
     fig = go.Figure(tracos)
     fig.update_xaxes(visible=False)
     fig.update_yaxes(visible=False, scaleanchor="x")
-    fig.update_layout(dragmode="pan", uirevision="rede", hovermode="closest",
+    fig.update_layout(dragmode="pan", uirevision="rede", hovermode="closest", clickmode="event",
                       legend=dict(orientation="h", y=-0.02, yanchor="top", itemsizing="constant"))
     return aplicar_tema(fig, altura=560)
 
@@ -111,9 +130,11 @@ def layout():
     )
 
 def registrar_callbacks(app):
-    @app.callback(Output("rede-grafico", "figure"), Input("rede-cor", "value"), Input("rede-busca", "value"))
-    def atualizar_figura(cor_por, autor_buscado):
-        return figura(cor_por, autor_buscado)
+    @app.callback(Output("rede-grafico", "figure"), Input("rede-cor", "value"), Input("rede-busca", "value"),
+                  Input("filtros", "data"), Input("selecao", "data"))
+    def atualizar_figura(cor_por, autor_buscado, filtros, selecao):
+        visiveis = obras_filtradas(filtros)
+        return figura(cor_por, autor_buscado, visiveis, selecionadas(selecao, visiveis))
 
     @app.callback(Output("rede-detalhes", "children"),
                   Input("rede-grafico", "clickData"), Input("rede-busca", "value"))

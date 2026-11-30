@@ -5,8 +5,8 @@ from pathlib import Path
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "collect"))
-from afiliacao import autoria_icmc, normalizar  # noqa: E402
-from openalex_api import carregar_config  # noqa: E402
+from afiliacao import autoria_icmc, normalizar
+from openalex_api import carregar_config
 
 ARQUIVO_UNIDO = Path("data/raw/obras_unidas.jsonl")
 PASTA_SAIDA = Path("data/processed")

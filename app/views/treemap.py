@@ -1,20 +1,28 @@
 import plotly.express as px
-from dash import Input, Output, dcc, html
-from componentes import cartao, dica, lista_obras, painel_tabela
+from dash import Input, Output, State, dcc, html
+from componentes import cartao, colunas_e_linhas, dica, lista_obras, painel_tabela
 from dados import OBRAS
-from tema import SEQUENCIAL, aplicar_tema
+from estado import obras_filtradas, selecionadas
+from tema import SEQUENCIAL, aplicar_tema, figura_vazia
 
 NIVEIS = ["dominio", "campo", "subcampo", "topico"]
 RAIZ = "ICMC"
 LIMITE_COR = 5
-DICA = "Clique em um retângulo para descer um nível e ver as obras mais citadas daquela área."
+DICA = ("Clique em um retângulo para descer um nível, ver as obras mais citadas daquela área "
+        "e destacá-las nas outras visões.")
 
-def figura():
-    dados = OBRAS.dropna(subset=NIVEIS).assign(n=1)
+def recorte(visiveis=None, selecionadas=None):
+    dados = OBRAS if visiveis is None else OBRAS[OBRAS["obra_id"].isin(visiveis)]
+    return dados if selecionadas is None else dados[dados["obra_id"].isin(selecionadas)]
+
+def figura(visiveis=None, selecionadas=None):
+    dados = recorte(visiveis, selecionadas).dropna(subset=NIVEIS).assign(n=1)
+    if dados.empty:
+        return figura_vazia("Nenhuma obra neste recorte.", altura=480)
     fig = px.treemap(
-        dados, path=[px.Constant(RAIZ)] + NIVEIS, values="n", color="citacoes_por_ano",
-        color_continuous_scale=SEQUENCIAL, range_color=[0, LIMITE_COR],
-        maxdepth=3,  # mostra raiz + domínio + campo; o resto aparece ao clicar
+        dados, path=[px.Constant(RAIZ if selecionadas is None else "Seleção")] + NIVEIS, values="n",
+        color="citacoes_por_ano", color_continuous_scale=SEQUENCIAL, range_color=[0, LIMITE_COR],
+        maxdepth=3,
     )
     fig.update_traces(
         hovertemplate="<b>%{label}</b><br>%{value} obras<br>Citações por ano (média): %{color:.2f}<extra></extra>",
@@ -26,31 +34,40 @@ def figura():
                                               ticktext=["0", "1", "2", "3", "4", "≥ 5"]))
     return aplicar_tema(fig, altura=480)
 
-def obras_do_caminho(id_retangulo):
+def obras_do_caminho(id_retangulo, dados=OBRAS):
     partes = id_retangulo.split("/", maxsplit=len(NIVEIS))[1:]
-    filtro = OBRAS
+    filtro = dados
     for nivel, valor in zip(NIVEIS, partes):
         filtro = filtro[filtro[nivel] == valor]
     return partes, filtro
 
-def tabela_subcampos():
-    return (OBRAS.groupby(["campo", "subcampo"])
+def tabela_subcampos(dados=OBRAS):
+    return (dados.groupby(["campo", "subcampo"])
             .agg(Obras=("obra_id", "size"), **{"Citações por ano (média)": ("citacoes_por_ano", "mean")})
             .reset_index().sort_values("Obras", ascending=False)
             .rename(columns={"campo": "Campo", "subcampo": "Subcampo"}))
 
 def layout():
+    nota = html.P("Com uma seleção feita em outra visão, o treemap mostra só as obras selecionadas.", className="meta")
     return cartao("Hierarquia de tópicos", "Q2: quais áreas concentram a produção e qual o impacto de cada uma?",
-                  [], dcc.Graph(id="treemap-grafico", figure=figura(), config={"displaylogo": False}),
-                  html.Div([html.Div(id="treemap-detalhes", children=dica(DICA)),
-                            painel_tabela("treemap-tabela", tabela_subcampos())]))
+                  [], dcc.Graph(id="treemap-grafico", config={"displaylogo": False}),
+                  html.Div([nota, html.Div(id="treemap-detalhes", children=dica(DICA)),
+                            painel_tabela("treemap-tabela")]))
 
 def registrar_callbacks(app):
-    @app.callback(Output("treemap-detalhes", "children"), Input("treemap-grafico", "clickData"))
-    def detalhes(clique):
+    @app.callback(Output("treemap-grafico", "figure"), Output("treemap-tabela", "columns"),
+                  Output("treemap-tabela", "data"), Input("filtros", "data"), Input("selecao", "data"))
+    def atualizar(filtros, selecao):
+        visiveis = obras_filtradas(filtros)
+        sel = selecionadas(selecao, visiveis, ignorar_origem="treemap")
+        return figura(visiveis, sel), *colunas_e_linhas(tabela_subcampos(recorte(visiveis, sel)))
+
+    @app.callback(Output("treemap-detalhes", "children"), Input("treemap-grafico", "clickData"),
+                  State("filtros", "data"))
+    def detalhes(clique, filtros):
         if not clique or not clique["points"][0].get("id"):
             return dica(DICA)
-        partes, obras = obras_do_caminho(clique["points"][0]["id"])
+        partes, obras = obras_do_caminho(clique["points"][0]["id"], recorte(obras_filtradas(filtros)))
         if not partes:
             return dica(DICA)
         return html.Div(className="detalhes", children=[

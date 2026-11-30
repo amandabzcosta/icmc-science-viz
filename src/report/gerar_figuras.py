@@ -11,10 +11,10 @@ RAIZ = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ / "app"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from dados import METRICAS  # noqa: E402
-from simular_daltonismo import MATRIZES, simular  # noqa: E402
-from tema import PERFIS, aplicar_perfil  # noqa: E402
-from views import ranking, rede, serie_tempo, treemap  # noqa: E402
+from dados import METRICAS
+from simular_daltonismo import MATRIZES, simular
+from tema import PERFIS, aplicar_perfil
+from views import ranking, rede, serie_tempo, treemap
 
 PASTA_SAIDA = RAIZ / "report/entrega1/figuras/individuais"
 NAVEGADORES = [
@@ -30,7 +30,7 @@ def navegador():
     raise SystemExit("Edge ou Chrome não encontrado. Ajuste a lista NAVEGADORES em gerar_figuras.py.")
 
 def fotografar(url, destino, largura, altura, escala):
-    destino = Path(destino).resolve()  # o navegador roda em outra pasta: precisa do caminho completo
+    destino = Path(destino).resolve()
     subprocess.run([navegador(), "--headless=new", "--disable-gpu", "--hide-scrollbars",
                     f"--force-device-scale-factor={escala}", f"--window-size={largura},{altura}",
                     "--virtual-time-budget=10000", f"--screenshot={destino}", url],

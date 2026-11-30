@@ -22,7 +22,6 @@ def listar_autorias(obras, regras):
             textos = autoria.get("raw_affiliation_strings") or []
             if not textos:
                 continue
-            # o texto que casou com alguma regra vem primeiro, para aparecer mesmo após o corte
             textos = sorted(textos, key=lambda t: regra_que_casa(t, regras) is None)
             linhas.append({
                 "obra": obra["id"].rsplit("/", 1)[-1],

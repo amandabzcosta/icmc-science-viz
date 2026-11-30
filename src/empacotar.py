@@ -4,7 +4,7 @@ from pathlib import Path
 
 ARQUIVOS = ["README.md", "LICENSE", "requirements.txt", "config.yaml", ".env.example",
             "data/raw/obras_unidas.jsonl", "data/raw/log_coleta.jsonl"]
-PASTAS = ["src", "app", "data/processed"]
+PASTAS = ["src", "app", "tests", "data/processed"]
 IGNORAR = {"__pycache__", ".env", ".venv"}
 
 def listar_arquivos():

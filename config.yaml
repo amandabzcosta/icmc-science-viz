@@ -48,10 +48,12 @@ rede:
   min_obras_por_autor: 2
   semente_aleatoria: 42
 
-embeddings:
-  modelo: "a definir no M6 (sentence-transformers leve, CPU)"
+mapa_semantico:
+  svd_componentes: 100
+  n_temas: 20          
+  k_diagnostico: [8, 20]  
+  semente_aleatoria: 42
   umap:
     n_neighbors: 15
     min_dist: 0.1
     metric: "cosine"
-    random_state: 42

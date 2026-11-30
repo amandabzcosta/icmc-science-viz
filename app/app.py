@@ -1,6 +1,7 @@
 from dash import Dash, html
 from dados import AUTORIAS, METRICAS, OBRAS
-from views import rede, ranking, serie_tempo, treemap
+import coordenacao
+from views import mapa, matriz, rede, ranking, serie_tempo, treemap
 
 app = Dash(__name__, title="ICMC Science Viz")
 
@@ -12,18 +13,17 @@ cabecalho = html.Header([
            "· fonte: OpenAlex".replace(",", ".")),
 ])
 
+VISOES = (mapa, rede, matriz, ranking, serie_tempo, treemap)
+
 app.layout = html.Main([
     cabecalho,
-    html.Div(className="grade", children=[
-        rede.layout(),
-        ranking.layout(),
-        serie_tempo.layout(),
-        treemap.layout(),
-    ]),
+    coordenacao.barra(),
+    html.Div(className="grade", children=[visao.layout() for visao in VISOES]),
 ])
 
-for visao in (rede, ranking, serie_tempo, treemap):
+for visao in VISOES:
     visao.registrar_callbacks(app)
+coordenacao.registrar_callbacks(app)
 
 if __name__ == "__main__":
     app.run(debug=False)

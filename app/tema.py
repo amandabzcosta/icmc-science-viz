@@ -25,8 +25,8 @@ def aplicar_tema(fig, altura=420):
     return fig
 
 PERFIS = {
-    "slide": dict(largura=1280, altura=720, k_texto=1.6, k_marca=1.2, escala=2),      # 2560 x 1440 px
-    "relatorio": dict(largura=820, altura=560, k_texto=1.2, k_marca=1.0, escala=3),   # 2460 x 1680 px
+    "slide": dict(largura=1280, altura=720, k_texto=1.6, k_marca=1.2, escala=2),
+    "relatorio": dict(largura=820, altura=560, k_texto=1.2, k_marca=1.0, escala=3),
 }
 
 def _escalar(valor, k):
@@ -69,9 +69,9 @@ def aplicar_perfil(fig, nome):
         fig.layout.coloraxis.colorbar.thickness *= kt
     return fig
 
-def figura_vazia(mensagem):
+def figura_vazia(mensagem, altura=200):
     fig = go.Figure()
     fig.add_annotation(text=mensagem, showarrow=False, font=dict(size=14, color=TINTA_FRACA))
     fig.update_xaxes(visible=False)
     fig.update_yaxes(visible=False)
-    return aplicar_tema(fig, altura=200)
+    return aplicar_tema(fig, altura=altura)

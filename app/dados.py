@@ -39,3 +39,10 @@ def nome_comunidade(comunidade, curto=True):
 def obras_do_autor(autor_id):
     ids = AUTORIAS.loc[AUTORIAS["autor_id"] == autor_id, "obra_id"]
     return OBRAS[OBRAS["obra_id"].isin(ids)]
+
+MAPA = pd.read_parquet(PASTA / "mapa_semantico.parquet").merge(
+    OBRAS[["obra_id", "titulo", "ano", "campo", "citacoes"]], on="obra_id")
+MATRIZ = pd.read_parquet(PASTA / "matriz_comunidades.parquet")
+
+NOMES_TEMAS = {t: f"T{t} · {rotulo.split(' · ')[0]}" if t >= 0 else "Outro idioma"
+               for t, rotulo in MAPA.groupby("tema")["rotulo_tema"].first().items()}

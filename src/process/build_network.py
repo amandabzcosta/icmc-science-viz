@@ -8,7 +8,7 @@ import networkx as nx
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "collect"))
-from openalex_api import carregar_config  # noqa: E402
+from openalex_api import carregar_config
 
 PASTA = Path("data/processed")
 
@@ -49,7 +49,7 @@ def rotular_comunidades(comunidade, autorias, obras, n_termos=3):
     pares = membros[["comunidade", "obra_id"]].drop_duplicates().merge(obras[["obra_id", "topico"]], on="obra_id")
     documentos = pares.dropna().groupby("comunidade")["topico"].apply(list)
 
-    tfidf = TfidfVectorizer(analyzer=lambda lista: lista)  # cada tópico inteiro é um "termo"
+    tfidf = TfidfVectorizer(analyzer=lambda lista: lista)
     matriz = tfidf.fit_transform(documentos)
     termos = tfidf.get_feature_names_out()
     rotulos = {}
@@ -78,7 +78,7 @@ def layout_por_comunidade(grafo, comunidade, semente, reforco=8):
 
 def metricas_autores(grafo, comunidade, semente):
     print("  calculando intermediação (betweenness)...")
-    intermediacao = nx.betweenness_centrality(grafo, weight="distancia")  # exata, sem amostragem
+    intermediacao = nx.betweenness_centrality(grafo, weight="distancia")
     print("  calculando constraint de Burt...")
     constraint = nx.constraint(grafo, weight="peso")
     participacao = coeficiente_participacao(grafo, comunidade)
@@ -123,7 +123,7 @@ def pares_de_comunidades(comunidade, autorias):
     for _, grupo in com.groupby("obra_id"):
         presentes = sorted(set(grupo["comunidade"]))
         for a, b in itertools.combinations_with_replacement(presentes, 2):
-            if a != b or len(presentes) == 1:  # diagonal = obras só daquela comunidade
+            if a != b or len(presentes) == 1:
                 contagem[(a, b)] += 1
     return pd.DataFrame([(a, b, n) for (a, b), n in contagem.items()],
                         columns=["comunidade_a", "comunidade_b", "n_obras"])

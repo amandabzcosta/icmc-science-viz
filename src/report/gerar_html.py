@@ -220,7 +220,6 @@ function detalhesAutor(id) {
     <p class="meta">Obras mais citadas:</p>${listaObras(a.obras)}</div>`;
 }
 
-// ---- rede
 const nomeParaId = {};
 $("lista-autores").innerHTML = D.busca.map(o => {
   nomeParaId[o.rotulo] = o.id;
@@ -263,7 +262,6 @@ $("rede-grafico").on("plotly_click", ev => {
   if (p.customdata) $("rede-detalhes").innerHTML = detalhesAutor(p.customdata[0]) || dica(D.dicas.rede);
 });
 
-// ---- ranking
 function desenharRanking() {
   const chave = valor("ranking-metrica") + "|" + valor("ranking-ordem");
   const f = D.figs.ranking[chave];
@@ -279,7 +277,6 @@ $("ranking-grafico").on("plotly_click", ev => {
   if (p.customdata) $("ranking-detalhes").innerHTML = detalhesAutor(p.customdata[0]) || dica(D.dicas.ranking);
 });
 
-// ---- série temporal
 function desenharSerie() {
   const nivel = valor("serie-nivel"), metrica = valor("serie-metrica");
   const f = D.figs.serie[`${nivel}|${metrica}|${valor("serie-escala")}`];
@@ -290,7 +287,6 @@ document.querySelectorAll('input[name="serie-metrica"], input[name="serie-nivel"
   .forEach(r => r.addEventListener("change", desenharSerie));
 desenharSerie();
 
-// ---- treemap
 desenhar("treemap-grafico", D.figs.treemap.data, D.figs.treemap.layout);
 $("treemap-detalhes").innerHTML = dica(D.dicas.treemap);
 $("treemap-tabela").innerHTML = D.tabelas.treemap;
