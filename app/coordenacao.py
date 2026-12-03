@@ -1,5 +1,5 @@
 import math
-from dash import Input, Output, State, ctx, dcc, html
+from dash import Input, Output, State, ctx, dcc, html, no_update
 from dados import METRICAS, OBRAS
 from estado import FILTROS_PADRAO, OBRAS_DO_AUTOR, obras_das_comunidades, obras_de_autores, obras_filtradas
 from views import serie_tempo, treemap
@@ -111,7 +111,10 @@ def registrar_callbacks(app):
                   prevent_initial_call=True)
     def atualizar_selecao(*args):
         nivel, filtros, anterior = args[-3:]
-        return nova_selecao(ctx.triggered[0]["prop_id"], ctx.triggered[0]["value"], nivel, filtros, anterior)
+        fonte, evento = ctx.triggered[0]["prop_id"], ctx.triggered[0]["value"]
+        if fonte.endswith(".selectedData") and not (evento or {}).get("points") and not (evento or {}).get("range"):
+            return no_update
+        return nova_selecao(fonte, evento, nivel, filtros, anterior)
 
     @app.callback(Output("resumo-recorte", "children"), Input("filtros", "data"), Input("selecao", "data"))
     def resumir(filtros, sel):
