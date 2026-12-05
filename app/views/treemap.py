@@ -1,5 +1,5 @@
 import plotly.express as px
-from dash import Input, Output, State, dcc, html
+from dash import Input, Output, State, ctx, dcc, html, no_update
 from componentes import cartao, colunas_e_linhas, dica, lista_obras, painel_tabela
 from dados import OBRAS
 from estado import obras_filtradas, selecionadas
@@ -41,6 +41,12 @@ def obras_do_caminho(id_retangulo, dados=OBRAS):
         filtro = filtro[filtro[nivel] == valor]
     return partes, filtro
 
+def base_da_selecao(selecao):
+    if not selecao:
+        return None
+    base = selecao.get("base") if selecao["origem"] == "treemap" else selecao["obras"]
+    return None if base is None else set(base)
+
 def tabela_subcampos(dados=OBRAS):
     return (dados.groupby(["campo", "subcampo"])
             .agg(Obras=("obra_id", "size"), **{"Citações por ano (média)": ("citacoes_por_ano", "mean")})
@@ -58,16 +64,21 @@ def registrar_callbacks(app):
     @app.callback(Output("treemap-grafico", "figure"), Output("treemap-tabela", "columns"),
                   Output("treemap-tabela", "data"), Input("filtros", "data"), Input("selecao", "data"))
     def atualizar(filtros, selecao):
+        if ctx.triggered_id == "selecao" and selecao and selecao["origem"] == "treemap":
+            return no_update, no_update, no_update
         visiveis = obras_filtradas(filtros)
         sel = selecionadas(selecao, visiveis, ignorar_origem="treemap")
         return figura(visiveis, sel), *colunas_e_linhas(tabela_subcampos(recorte(visiveis, sel)))
 
     @app.callback(Output("treemap-detalhes", "children"), Input("treemap-grafico", "clickData"),
-                  State("filtros", "data"))
-    def detalhes(clique, filtros):
+                  State("filtros", "data"), State("selecao", "data"))
+    def detalhes(clique, filtros, selecao):
         if not clique or not clique["points"][0].get("id"):
             return dica(DICA)
-        partes, obras = obras_do_caminho(clique["points"][0]["id"], recorte(obras_filtradas(filtros)))
+        visiveis = obras_filtradas(filtros)
+        base = base_da_selecao(selecao)
+        partes, obras = obras_do_caminho(clique["points"][0]["id"],
+                                         recorte(visiveis, None if base is None else base & visiveis))
         if not partes:
             return dica(DICA)
         return html.Div(className="detalhes", children=[

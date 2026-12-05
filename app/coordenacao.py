@@ -80,10 +80,10 @@ def nova_selecao(fonte, evento, nivel, filtros, anterior):
         return da_serie(evento, nivel, filtros)
     if fonte == "treemap-grafico.clickData":
         partes, obras = treemap.obras_do_caminho(evento["points"][0].get("id") or "")
-        obras = set(obras["obra_id"])
-        if anterior and anterior["origem"] != "treemap":
-            obras &= set(anterior["obras"])
-        return selecao("treemap", obras, " › ".join(partes[-2:])) if partes else None
+        base = treemap.base_da_selecao(anterior)
+        obras = set(obras["obra_id"]) if base is None else set(obras["obra_id"]) & base
+        extra = {} if base is None else {"base": sorted(base)}
+        return selecao("treemap", obras, " › ".join(partes[-2:]), **extra) if partes else None
     if fonte == "mapa-grafico.selectedData":
         obras = {p["customdata"][0] for p in evento.get("points", [])}
         return selecao("mapa", obras, f"{len(obras)} obras marcadas no mapa")
